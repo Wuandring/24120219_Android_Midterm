@@ -14,7 +14,8 @@ class FramedViewport extends ViewportClamper {
     this.rightInset = 0,
   }) : super(
          edgePaddingX: viewportWidth / 2,
-         edgePaddingY: viewportHeight * 0.8,
+         edgePaddingY: viewportHeight * 0.65,
+         edgePaddingTop: viewportHeight * 0.45,
        );
   final double topInset, bottomInset, rightInset;
   double get centerX => (viewportWidth - rightInset) / 2;

@@ -10,6 +10,7 @@ class ConcertApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      restorationScopeId: 'concert_seat_map_app',
       debugShowCheckedModeBanner: false,
       title: 'Sơ đồ chỗ concert',
       theme: ThemeData(

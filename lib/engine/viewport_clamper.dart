@@ -12,11 +12,14 @@ class ViewportClamper {
     required this.viewportHeight,
     this.edgePaddingX = 0,
     this.edgePaddingY = 0,
-  }) {
+    double? edgePaddingTop,
+  }) : edgePaddingTop = edgePaddingTop ?? edgePaddingY {
     if (!edgePaddingX.isFinite ||
         edgePaddingX < 0 ||
         !edgePaddingY.isFinite ||
-        edgePaddingY < 0) {
+        edgePaddingY < 0 ||
+        !this.edgePaddingTop.isFinite ||
+        this.edgePaddingTop < 0) {
       throw ArgumentError('Edge clearance must be finite and nonnegative');
     }
     if (!worldBounds.left.isFinite ||
@@ -45,8 +48,11 @@ class ViewportClamper {
   final double viewportHeight;
 
   /// Optional screen-pixel clearance; fitScale still uses original world bounds.
+  /// [edgePaddingY] clears bottom overlays when panning upward; [edgePaddingTop]
+  /// limits downward panning so the map stays visible above bottom overlays.
   final double edgePaddingX;
   final double edgePaddingY;
+  final double edgePaddingTop;
   double get fitScale => math.min(
     viewportWidth / worldBounds.width,
     viewportHeight / worldBounds.height,
@@ -71,6 +77,7 @@ class ViewportClamper {
         viewportWidth,
         scale,
         edgePaddingX,
+        edgePaddingX,
       ),
       ty: _axis(
         camera.ty,
@@ -78,6 +85,7 @@ class ViewportClamper {
         worldBounds.height,
         viewportHeight,
         scale,
+        edgePaddingTop,
         edgePaddingY,
       ),
     );
@@ -89,15 +97,16 @@ class ViewportClamper {
     double length,
     double viewport,
     double scale,
-    double padding,
+    double startPadding,
+    double endPadding,
   ) {
-    if (length * scale + 2 * padding <= viewport) {
+    if (length * scale + startPadding + endPadding <= viewport) {
       return (viewport - length * scale) / 2 - start * scale;
     }
     return translation
         .clamp(
-          viewport - (start + length) * scale - padding,
-          -start * scale + padding,
+          viewport - (start + length) * scale - endPadding,
+          -start * scale + startPadding,
         )
         .toDouble();
   }

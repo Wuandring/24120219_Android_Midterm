@@ -89,6 +89,12 @@ void main() {
           1e-8,
         ),
       );
+      expect(
+        c.viewport!.clamp(c.value.pan(100000, 100000)).ty,
+        closeTo(c.viewport!.edgePaddingTop, 1e-8),
+      );
+      // Downward pan stops above an expanded 48% portrait bottom sheet.
+      expect(c.viewport!.edgePaddingTop, lessThan(size.height * 0.52));
     }
   });
 }

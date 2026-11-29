@@ -23,22 +23,20 @@ abstract final class ConcertMockData {
       id: 'ST-L',
       label: 'STANDING',
       zone: SeatZone.standing,
-      bounds: WorldRect(300, 260, 400, 250),
+      bounds: WorldRect(355, 270, 330, 230),
       rows: 4,
       columns: 5,
       price: 1800000,
-      colorArgb: 0xFF06B6D4,
       shape: SeatShape.circle,
     ),
     ZoneSection(
       id: 'ST-R',
       label: 'STANDING',
       zone: SeatZone.standing,
-      bounds: WorldRect(900, 260, 400, 250),
+      bounds: WorldRect(915, 270, 330, 230),
       rows: 4,
       columns: 5,
       price: 1800000,
-      colorArgb: 0xFF06B6D4,
       shape: SeatShape.circle,
     ),
     ZoneSection(
@@ -49,7 +47,6 @@ abstract final class ConcertMockData {
       rows: 3,
       columns: 5,
       price: 3500000,
-      colorArgb: 0xFFF59E0B,
       shape: SeatShape.roundedRectangle,
     ),
     ZoneSection(
@@ -60,7 +57,6 @@ abstract final class ConcertMockData {
       rows: 3,
       columns: 10,
       price: 3500000,
-      colorArgb: 0xFFF59E0B,
       shape: SeatShape.roundedRectangle,
     ),
     ZoneSection(
@@ -71,7 +67,6 @@ abstract final class ConcertMockData {
       rows: 3,
       columns: 5,
       price: 3500000,
-      colorArgb: 0xFFF59E0B,
       shape: SeatShape.roundedRectangle,
     ),
     ZoneSection(
@@ -82,7 +77,6 @@ abstract final class ConcertMockData {
       rows: 5,
       columns: 6,
       price: 1200000,
-      colorArgb: 0xFF818CF8,
       shape: SeatShape.roundedSquare,
     ),
     ZoneSection(
@@ -93,7 +87,6 @@ abstract final class ConcertMockData {
       rows: 5,
       columns: 8,
       price: 1200000,
-      colorArgb: 0xFF818CF8,
       shape: SeatShape.roundedSquare,
     ),
     ZoneSection(
@@ -104,20 +97,25 @@ abstract final class ConcertMockData {
       rows: 5,
       columns: 6,
       price: 1200000,
-      colorArgb: 0xFF818CF8,
       shape: SeatShape.roundedSquare,
     ),
   ];
 
   static final List<Seat> seats = List.unmodifiable(_generateSeats());
 
+  /// Gentle amphitheater bowl curve: outer wings angle toward the stage.
+  static double stadiumArcOffset(double worldX) {
+    final norm = ((worldX - 800.0).abs() / 670.0).clamp(0.0, 1.0);
+    return 3.5 - 11.5 * norm * norm;
+  }
+
   static List<Seat> _generateSeats() {
     final result = <Seat>[];
     for (final section in sections) {
       final cellWidth = section.bounds.width / section.columns;
       final cellHeight = section.bounds.height / section.rows;
-      final width = section.zone == SeatZone.vip ? 36.0 : 32.0;
-      const height = 32.0;
+      final width = section.zone == SeatZone.standard ? 32.0 : 36.0;
+      final height = section.zone == SeatZone.standing ? 36.0 : 32.0;
       for (var index = 0; index < section.rows * section.columns; index++) {
         // Coprime permutation spreads exactly 124/52/24 statuses over 200 seats.
         final bucket = (result.length * 37 + 11) % 100;
@@ -126,6 +124,12 @@ abstract final class ConcertMockData {
             : bucket < 88
             ? SeatStatus.booked
             : SeatStatus.locked;
+        final cx =
+            section.bounds.left + (index % section.columns + 0.5) * cellWidth;
+        final cy =
+            section.bounds.top +
+            (index ~/ section.columns + 0.5) * cellHeight +
+            stadiumArcOffset(cx);
         result.add(
           Seat(
             id: '${section.id}${(index + 1).toString().padLeft(2, '0')}',
@@ -134,16 +138,7 @@ abstract final class ConcertMockData {
             status: status,
             shape: section.shape,
             price: section.price,
-            bounds: WorldRect(
-              section.bounds.left +
-                  (index % section.columns + 0.5) * cellWidth -
-                  width / 2,
-              section.bounds.top +
-                  (index ~/ section.columns + 0.5) * cellHeight -
-                  height / 2,
-              width,
-              height,
-            ),
+            bounds: WorldRect(cx - width / 2, cy - height / 2, width, height),
           ),
         );
       }

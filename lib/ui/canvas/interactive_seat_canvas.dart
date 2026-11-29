@@ -10,6 +10,7 @@ import '../../engine/coordinate_transformer.dart';
 import '../../engine/hit_tester.dart';
 import '../../state/camera_controller.dart';
 import '../../state/concert_map_controller.dart';
+import '../../state/filter_state.dart';
 import 'seat_map_paint_cache.dart';
 import 'seat_map_painter.dart';
 
@@ -20,21 +21,28 @@ class InteractiveSeatCanvas extends StatefulWidget {
     required this.mapController,
     required this.cache,
     this.spotlight = kAlwaysCompleteAnimation,
+    this.onPointerDown,
     this.onGestureStart,
+    this.onFling,
     this.onEmptyDoubleTap,
+    this.snackBarMargin = const EdgeInsets.fromLTRB(12, 0, 12, 84),
   });
   final CameraController camera;
   final ConcertMapController mapController;
   final SeatMapPaintCache cache;
   final Animation<double> spotlight;
+  final VoidCallback? onPointerDown;
   final VoidCallback? onGestureStart;
+  final ValueChanged<Velocity>? onFling;
   final ValueChanged<Offset>? onEmptyDoubleTap;
+  final EdgeInsets snackBarMargin;
   @override
   State<InteractiveSeatCanvas> createState() => _InteractiveSeatCanvasState();
 }
 
 class _InteractiveSeatCanvasState extends State<InteractiveSeatCanvas> {
   bool _gestureConsumed = false;
+  bool _hadMultiTouch = false;
   Duration _downTime = Duration.zero;
   Duration? _lastEmptyTap;
   Offset? _lastEmptyPosition;
@@ -66,7 +74,10 @@ class _InteractiveSeatCanvasState extends State<InteractiveSeatCanvas> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (event) => _downTime = event.timeStamp,
+    onPointerDown: (event) {
+      _downTime = event.timeStamp;
+      widget.onPointerDown?.call();
+    },
     onPointerSignal: (event) {
       if (event is! PointerScrollEvent) return;
       FocusManager.instance.primaryFocus?.unfocus();
@@ -86,6 +97,7 @@ class _InteractiveSeatCanvasState extends State<InteractiveSeatCanvas> {
       onScaleStart: (details) {
         FocusManager.instance.primaryFocus?.unfocus();
         _gestureConsumed = true;
+        _hadMultiTouch = details.pointerCount > 1;
         _lastEmptyTap = null;
         widget.onGestureStart?.call();
         widget.camera.startGesture(
@@ -93,12 +105,22 @@ class _InteractiveSeatCanvasState extends State<InteractiveSeatCanvas> {
           details.pointerCount,
         );
       },
-      onScaleUpdate: (details) => widget.camera.updateGesture(
-        focalPoint: details.localFocalPoint,
-        scale: details.scale,
-        pointerCount: details.pointerCount,
-      ),
-      onScaleEnd: (_) => widget.camera.endGesture(),
+      onScaleUpdate: (details) {
+        if (details.pointerCount > 1) _hadMultiTouch = true;
+        widget.camera.updateGesture(
+          focalPoint: details.localFocalPoint,
+          scale: details.scale,
+          pointerCount: details.pointerCount,
+        );
+      },
+      onScaleEnd: (details) {
+        widget.camera.endGesture();
+        if (!_hadMultiTouch &&
+            details.velocity.pixelsPerSecond.distance >= 350) {
+          widget.onFling?.call(details.velocity);
+        }
+        _hadMultiTouch = false;
+      },
       onTapUp: (details) {
         FocusManager.instance.primaryFocus?.unfocus();
         if (_gestureConsumed || widget.camera.viewport == null) return;
@@ -144,20 +166,32 @@ class _InteractiveSeatCanvasState extends State<InteractiveSeatCanvas> {
         if (!widget.mapController.toggleSeat(seat.id)) {
           HapticFeedback.lightImpact();
           widget.mapController.inspectSeat(seat.id);
-          final status = seat.status == SeatStatus.booked
+          final effective = widget.mapController.effectiveStatus(seat);
+          final status = effective == SeatStatus.booked
               ? 'đã được đặt'
               : 'đang khóa';
+          final zone = FilterState.zoneLabel(seat.zone);
+          final price = ConcertMapController.formatVnd(seat.price);
           ScaffoldMessenger.maybeOf(context)
             ?..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text('${seat.id}: ghế $status.')));
+            ..showSnackBar(
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                margin: widget.snackBarMargin,
+                duration: const Duration(milliseconds: 1800),
+                content: Text('${seat.id} ($zone • $price): ghế $status.'),
+              ),
+            );
         } else {
           HapticFeedback.selectionClick();
         }
       },
       child: RepaintBoundary(
         child: Semantics(
-          label: 'Sơ đồ concert: chạm ghế trống để chọn, kéo để di chuyển, dùng hai ngón để phóng to.',
-          image: true,
+          container: true,
+          explicitChildNodes: true,
+          label:
+              'Sơ đồ concert: chạm ghế trống để chọn, kéo để di chuyển, dùng hai ngón để phóng to.',
           child: CustomPaint(
             size: Size.infinite,
             painter: SeatMapPainter(

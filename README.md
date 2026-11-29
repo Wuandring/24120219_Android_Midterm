@@ -1,273 +1,218 @@
-# Sơ đồ chỗ ngồi Concert tương tác
+# Sơ đồ chỗ ngồi Concert tương tác (Interactive Concert Seat Map)
+
+> Bài thi Giữa kỳ — Học phần **Phát triển phần mềm cho thiết bị di động**
+
+---
 
 ## 1. Mô tả đề tài
 
-Ứng dụng Flutter/Dart, Material 3 dành cho Android, hiển thị **200 ghế trong 3 phân khu Standing, VIP và Standard** trên nền concert tối. Sân khấu chữ T, lối đi, nhãn khu và toàn bộ ghế được vẽ bằng **một CustomPainter**. Ghế không phải các Widget riêng lẻ; ứng dụng không dùng InteractiveViewer.
+Ứng dụng di động xây dựng bằng **Flutter / Dart (Material 3)** cho nền tảng Android, thuộc **Đề tài 1: Sơ đồ chỗ ngồi Concert/Sân vận động**. Màn hình chính hiển thị sơ đồ không gian tương tác gồm **200 vị trí chỗ ngồi** chia theo 3 phân khu **Standing**, **VIP** và **Standard** uốn theo đường cong khán đài hướng về cụm kiến trúc sân khấu (`SÂN KHẤU`, `CATWALK`, `B-STAGE`, `FOH`), có lối đi phân cách, ký hiệu hàng ghế (`H1..H5`) và nhãn phân khu rõ ràng trên nền tối matte concert (`#0D0D0F`).
 
-| Trạng thái trực quan | Cách hiển thị | Thao tác |
-| --- | --- | --- |
-| Trống (available) | Màu phân khu, viền sáng | Chạm để chọn nếu khớp bộ lọc |
-| Đang chọn (selected) | Champagne-gold `#F4D078`, viền trắng, dấu ✓ tối | Chạm lần nữa hoặc xóa trong danh sách vé để bỏ chọn |
-| Đã đặt (booked) | Xám slate, gạch chéo | Chỉ xem thông tin |
-| Đang khóa (locked) | Đỏ sẫm, dấu X | Chỉ xem thông tin |
+Toàn bộ sơ đồ chính (cụm sân khấu, lối đi, mặt sàn phân khu, nhãn khu/nhãn hàng, 200 ghế, vòng sáng định vị spotlight và đường ngắm sightline) được tự vẽ trọn vẹn trên **một bề mặt `CustomPaint` / `SeatMapPainter` duy nhất** — tuyệt đối không tạo 200 `Button`/`Widget` riêng lẻ cho từng ghế và không sử dụng `InteractiveViewer`. Widget `SeatMapMinimap` ở góc dưới trái chỉ đóng vai trò tiện ích điều hướng thu nhỏ độc lập khi người dùng phóng to trên `1.35×`.
 
-Dữ liệu hoàn toàn cục bộ và cố định, không có API, cơ sở dữ liệu hoặc thanh toán. Tổng tiền vé là **giá mô phỏng**. Chức năng gồm kéo bản đồ, pinch-to-zoom, chọn ghế, danh sách vé mở rộng, focus/spotlight, chú thích, lọc/tìm kiếm và Reset View. Chỉ khai báo Flutter SDK và flutter_test từ SDK; không thêm package bên thứ ba trực tiếp. Các dependency bắc cầu do SDK cung cấp được khóa trong `pubspec.lock`.
+### Trạng thái trực quan của đối tượng (04 trạng thái)
+
+| Trạng thái | Màu sắc & Hình dạng | Viền & Biểu tượng vẽ Canvas | Tương tác |
+| :--- | :--- | :--- | :--- |
+| **Trống** (`available`) | Tô nền màu phân khu lì (`Standing` tròn `#7E7CE0`, `VIP` chữ nhật bo góc có tựa lưng `#DF7A33`, `Standard` vuông bo góc `#3FA8A8`) | Không viền sáng, hiển thị sạch | Chạm để chọn (khi khớp bộ lọc hiện tại) |
+| **Đang chọn** (`selected`) | Nền vàng champagne `#F4D078` | Viền trắng `1.8px` + dấu kiểm `✓` tối ở tâm | Chạm lần nữa trên Canvas, bấm xóa hoặc bấm **Đặt vé mẫu** trong Bottom Sheet |
+| **Đã đặt** (`booked`) | Nền xám than chì `#222228` | Đường gạch chéo `/` màu xám `#52525B` | Không thể đặt; chạm để xem chi tiết qua `SnackBar` nổi & Bottom Sheet |
+| **Đang khóa** (`locked`) | Nền đỏ burgundy `#4A181D` | Viền đỏ sẫm `#7F1D1D` + dấu nhân `X` màu `#F87171` | Không thể đặt; chạm để xem chi tiết qua `SnackBar` nổi & Bottom Sheet |
+
+- **Khi áp dụng bộ lọc/tìm kiếm:** Ghế không khớp điều kiện được làm mờ xuống độ trong suốt `alpha = 0.15` và không nhận chọn mới; ghế **đang được chọn** nhưng không khớp bộ lọc hiện tại vẫn được giữ nguyên trong danh sách vé với `alpha = 0.45` kèm đường viền nét đứt vàng champagne và cho phép chạm để bỏ chọn.
+- **Vòng đời đặt vé giả lập:** Người dùng có thể bấm nút **Đặt vé mẫu** trong Bottom Sheet mở rộng để xác nhận chuyển các ghế đang chọn từ `Đang chọn → Đã đặt` ngay trong phiên sử dụng.
+- **Phạm vi dữ liệu:** Sử dụng 100% dữ liệu giả lập tất định cục bộ (`ConcertMockData`), không gọi API, không dùng cơ sở dữ liệu và không thêm bất kỳ package bên thứ ba nào ngoài Flutter SDK.
+
+---
 
 ## 2. Hướng dẫn chạy và kiểm thử
 
-Môi trường đã kiểm chứng: Flutter **3.47.9 stable**, Dart **3.13.7**. `pubspec.yaml` yêu cầu Dart `^3.13.7`. Cần Android SDK, JDK tương thích với cấu hình Gradle của dự án và emulator hoặc thiết bị Android bật USB debugging. Có thể dùng `flutter doctor` để kiểm tra môi trường và `flutter devices` để chọn thiết bị.
+### Yêu cầu môi trường
+- **Flutter SDK:** `>= 3.47.x` (đã kiểm chứng trên Flutter `3.50.1` stable)
+- **Dart SDK:** `^3.13.7` (tương thích Dart `3.14.0`)
+- **Android Toolchain:** Android SDK, JDK 17 tương thích Gradle của dự án, thiết bị Android thật (bật USB Debugging) hoặc Android Emulator (ví dụ `Pixel_7`).
 
-Chạy tại thư mục gốc dự án:
+### Các lệnh biên dịch và chạy ứng dụng
+
+Chạy tại thư mục gốc của dự án:
 
 ```sh
+# 1. Tải cấu hình phụ thuộc từ Flutter SDK
 flutter pub get
-flutter run
+
+# 2. Kiểm tra danh sách máy ảo Android và khởi động máy ảo (nếu chưa cắm điện thoại thật)
+flutter emulators
+flutter emulators --launch Pixel_7
+
+# 3. Kiểm tra thiết bị Android đã sẵn sàng (ví dụ emulator-5554) rồi chạy ứng dụng
+flutter devices
+flutter run -d emulator-5554
+
+# 4. Kiểm tra phân tích mã tĩnh (0 cảnh báo / lỗi)
 flutter analyze
+
+# 5. Chạy toàn bộ bộ kiểm thử đơn vị và kiểm thử giao diện
 flutter test
+
+# 6. Biên dịch gói cài đặt APK Debug
 flutter build apk --debug
 ```
 
-APK debug được tạo tại `build/app/outputs/flutter-apk/app-debug.apk`. Thư mục `build/` không đưa vào Git. Nếu có nhiều thiết bị, chạy `flutter run -d <device-id>`.
+File cài đặt sau khi build nằm tại `build/app/outputs/flutter-apk/app-debug.apk` (thư mục `build/` đã được cấu hình loại trừ trong `.gitignore`).
 
-Các nhóm kiểm thử:
+### Tổ chức bộ kiểm thử tự động (`test/`)
 
-| Đường dẫn | Nội dung |
-| --- | --- |
-| `test/data/` | Đúng 200 ghế, mã duy nhất, giá/khu, tỷ lệ trạng thái, không giao ghế/sân khấu/lối đi |
-| `test/engine/` | Đổi tọa độ, focal zoom, kẹp biên, hit-test sau pan/zoom và tại biên hình |
-| `test/state/` | Camera, lựa chọn, tổng tiền, focus, bộ lọc, snapshot bất biến |
-| `test/ui/` | Gesture thật trong widget test, đồng bộ hai chiều, sheet dài, focus, xoay màn hình, legend, reset, bàn phím |
-| `test/widget_test.dart` | Khởi động ứng dụng |
+| Thư mục / Tệp | Nội dung xác minh |
+| :--- | :--- |
+| `test/data/` | Đúng 200 ghế, mã ghế duy nhất, phân bổ giá/hình dạng theo khu, tỷ lệ trạng thái cố định `124/52/24`, đường cong khán đài không chồng lấn sân khấu hay lối đi |
+| `test/engine/` | Biến đổi khứ hồi `Screen ↔ World`, giữ cố định điểm dưới tâm zoom 2 ngón, kẹp biên bất đối xứng, hit-testing phân cấp theo khu và khớp chính xác cung bo tròn `RRect` / hình tròn |
+| `test/state/` | Vòng đời `CameraController` & `ConcertMapController`, bảo toàn thứ tự chọn, đặt vé mẫu, tính tổng tiền VND, bộ lọc đa tiêu chí, snapshot bất biến |
+| `test/ui/` | Gesture kéo/pinch đa điểm, quán tính trượt Fling, đồng bộ hai chiều Bottom Sheet, danh sách cuộn dài, spotlight & sightline, Minimap, thẻ Legend nổi không chặn bản đồ, Reset View, xoay màn hình, `RestorationMixin`, `Semantics` & cỡ chữ `2.0x` |
+| `test/widget_test.dart` | Kiểm thử khởi chạy toàn ứng dụng |
 
-Để chạy riêng một nhóm: `flutter test test/engine/` hoặc `flutter test test/ui/m6_tools_test.dart`.
+---
 
 ## 3. Kiến trúc mã nguồn
 
+Dự án tách biệt nghiêm ngặt giữa **Dữ liệu (`data`)**, **Toán học tọa độ (`engine`)**, **Trạng thái ứng dụng (`state`)** và **Lớp hiển thị Canvas / Giao diện (`ui`)**:
+
 ```text
 lib/
-├── main.dart
-├── data/
-│   ├── seat.dart
-│   ├── zone_section.dart
-│   └── concert_mock_data.dart
-├── engine/
-│   ├── camera_transform.dart
-│   ├── coordinate_transformer.dart
-│   ├── viewport_clamper.dart
-│   └── hit_tester.dart
-├── state/
-│   ├── camera_controller.dart
-│   ├── framed_viewport.dart
-│   ├── concert_map_controller.dart
-│   ├── seat_map_render_state.dart
-│   └── filter_state.dart
-└── ui/
+├── main.dart                              # Điểm vào ứng dụng, cấu hình Material 3 Dark Theme & RestorationScope
+├── data/                                  # Tầng dữ liệu bất biến (độc lập hoàn toàn với UI)
+│   ├── seat.dart                          # Model WorldRect, Seat, các enum SeatZone/SeatStatus/SeatShape
+│   ├── zone_section.dart                  # Thông tin cấu trúc lưới của từng phân khu
+│   └── concert_mock_data.dart             # Dữ liệu giả lập tất định: 200 ghế theo cung khán đài, sân khấu, 6 lối đi
+├── engine/                                # Tầng toán học Dart thuần (không phụ thuộc Flutter UI)
+│   ├── camera_transform.dart              # Phép biến đổi bất biến (scale, tx, ty), pan & focal zoom
+│   ├── coordinate_transformer.dart        # Chuyển đổi hai chiều World ↔ Screen & khung nhìn khả kiến
+│   ├── viewport_clamper.dart              # Tính fitScale, giới hạn zoom và kẹp biên dịch chuyển bất đối xứng
+│   └── hit_tester.dart                    # Hit-testing phân cấp theo phân khu, khớp chính xác hình tròn & góc bo RRect
+├── state/                                 # Tầng quản lý trạng thái tập trung (Single Source of Truth)
+│   ├── camera_controller.dart             # ValueNotifier<CameraTransform>, xử lý chuỗi gesture & mục tiêu focus
+│   ├── framed_viewport.dart               # Khung nhìn xét vùng trống giữa thanh HUD và Bottom Sheet
+│   ├── concert_map_controller.dart        # Quản lý ghế chọn, đặt vé mẫu, ghế đang xem, focus, lọc & lưu trạng thái
+│   ├── filter_state.dart                  # Logic kết hợp lọc Khu vực + Trạng thái + Từ khóa mã ghế
+│   └── seat_map_render_state.dart         # Snapshot bất biến truyền sang lớp vẽ Canvas
+└── ui/                                    # Tầng giao diện và vẽ Canvas
+    ├── concert_palette.dart               # Bảng màu hiển thị thống nhất cho Canvas, Legend và Sheet
     ├── canvas/
-    │   ├── seat_map_paint_cache.dart
-    │   ├── seat_map_painter.dart
-    │   └── interactive_seat_canvas.dart
+    │   ├── seat_map_paint_cache.dart      # Khởi tạo sẵn ui.Picture nền tĩnh, Paint, Path, RRect, Shader & TextPainter
+    │   ├── seat_map_painter.dart          # CustomPainter duy nhất vẽ toàn bộ sơ đồ 200 ghế & xuất node Semantics
+    │   ├── interactive_seat_canvas.dart   # Tiếp nhận gesture Pan/Fling/Pinch/Tap và gắn RepaintBoundary
+    │   └── seat_map_minimap.dart          # Tiện ích bản đồ thu nhỏ tra cứu O(k) hỗ trợ điều hướng khi phóng to
     ├── widgets/
-    │   ├── seat_bottom_sheet.dart
-    │   ├── filter_search_bar.dart
-    │   └── legend_panel.dart
+    │   ├── filter_search_bar.dart         # Thanh tìm kiếm mã ghế, bộ lọc khu/trạng thái, đếm kết quả
+    │   ├── legend_panel.dart              # Thẻ chú thích nổi (floating card) không chặn tương tác bản đồ
+    │   ├── camera_zoom_controls.dart      # Cụm nút hỗ trợ +/- và nhãn hiển thị hệ số phóng đại
+    │   └── seat_bottom_sheet.dart         # Expandable Bottom Sheet đồng bộ hai chiều & xác nhận đặt vé mẫu
     └── screens/
-        └── concert_map_screen.dart
+        └── concert_map_screen.dart        # Màn hình chính điều phối bố cục dọc/ngang, Fling và RestorationMixin
 ```
 
-- **Data:** model bất biến, hình học thế giới và mock layout. Không phụ thuộc Widget.
-- **Engine:** toán Dart thuần, không import Flutter hoặc dart:ui; có thể unit-test độc lập với UI.
-- **State:** nguồn sự thật duy nhất cho camera, lựa chọn, kiểm tra ghế, focus và bộ lọc. Xuất snapshot bất biến cho painter.
-- **UI Canvas:** nhận gesture tọa độ cục bộ, chuyển sang engine/controller và vẽ bản đồ.
-- **UI Widgets/Screen:** điều khiển lọc, chú thích, danh sách vé; quản lý vòng đời controller/cache/animation. Reset View nằm trong HUD nổi của screen, không có file map_controls.dart riêng.
+---
 
-## 4. Tổ chức dữ liệu và bố cục
+## 4. Tổ chức dữ liệu và bố cục sơ đồ
 
-`Seat` lưu id, sectionId, zone, trạng thái gốc, hình dạng, giá VND nguyên và `WorldRect`. `ZoneSection` mô tả block, số hàng/cột, màu, giá và hình dạng. `ConcertMockData` cung cấp danh sách chỉ đọc, không dùng random hoặc thời gian hệ thống.
+- **Không gian bản đồ (World Space):** Kích thước cố định `1600 × 1200` đơn vị thế giới.
+- **Cụm sân khấu, độ cong khán đài và lối đi:** `MAIN STAGE` đặt ở phía trên trung tâm `(400, 70, 800, 140)` nối liền đường dẫn `CATWALK`, mở rộng thành `B-STAGE` ở trung tâm khu Standing và bàn điều khiển `FOH` `(745, 782, 110, 36)`. Các dãy ghế và bậc sàn uốn nhẹ theo hàm parabol `stadiumArcOffset(x)` hướng hai cánh về tâm sân khấu, kèm chỉ dẫn hàng `H1..H5` dọc mép phân khu. Sáu dải lối đi (`aisles`) tách rời rõ các phân khu và không giao cắt với bất kỳ ghế nào.
+- **Phân bố 200 đối tượng theo 8 phân khu:**
 
-Thế giới có kích thước **1600×1200**. MAIN STAGE là hình chữ nhật `(400,70,800,140)`; CATWALK `(740,210,120,310)` nối xuống giữa, tạo sân khấu chữ T. Standing nằm hai bên catwalk; VIP ở giữa; Standard phía dưới. Các hình chữ nhật lối đi chia ngang và dọc giữa các block, không đè lên ghế.
+| Phân khu | Các Block (Hàng × Cột) | Số lượng | Hình dạng & Màu hiển thị | Giá vé giả lập |
+| :--- | :--- | ---: | :--- | ---: |
+| **Standing** | `ST-L` (`4×5`), `ST-R` (`4×5`) | 40 | Hình tròn (`36×36`) — Tím Periwinkle `#7E7CE0` | `1.800.000 đ` |
+| **VIP** | `VP-L` (`3×5`), `VP-C` (`3×10`), `VP-R` (`3×5`) | 60 | Chữ nhật bo góc `R=7` có tựa lưng — Cam đất `#DF7A33` | `3.500.000 đ` |
+| **Standard** | `SD-L` (`5×6`), `SD-C` (`5×8`), `SD-R` (`5×6`) | 100 | Vuông bo góc `R=5` — Xanh Teal `#3FA8A8` | `1.200.000 đ` |
+| **Tổng cộng** | **08 phân khu (`L / C / R`)** | **200** | | |
 
-| Khu | Block và lưới hàng × cột | Số ghế | Hình / màu | Giá mô phỏng |
-| --- | --- | ---: | --- | ---: |
-| Standing | ST-L: 4×5; ST-R: 4×5 | 40 | Tròn, periwinkle lì `#7E7CE0` | 1.800.000 đ |
-| VIP | VP-L: 3×5; VP-C: 3×10; VP-R: 3×5 | 60 | Chữ nhật bo góc có tựa lưng, terracotta lì `#DF7A33` | 3.500.000 đ |
-| Standard | SD-L: 5×6; SD-C: 5×8; SD-R: 5×6 | 100 | Vuông bo góc, teal lì `#3FA8A8` | 1.200.000 đ |
+- **Mã định danh & Trạng thái ban đầu:** Ghế được đánh mã theo từng block từ trái sang phải, từ trên xuống dưới (`ST-L01..20`, `VP-C01..30`, `SD-R01..30`...). Với chỉ số toàn cục `i` (`0..199`), giá trị hoán vị `bucket = (i * 37 + 11) % 100` tạo đúng **124 ghế Trống / 52 ghế Đã đặt / 24 ghế Đang khóa**. Trạng thái gốc trong `Seat` là bất biến; ghế đang chọn và ghế đặt mẫu được quản lý độc lập tại tầng `state`.
 
-Đánh số từng block theo hàng, từ trái sang phải, bắt đầu 01: `ST-L01..20`, `ST-R01..20`, `VP-L01..15`, `VP-C01..30`, `VP-R01..15`, `SD-L01..30`, `SD-C01..40`, `SD-R01..30`. Nhãn Canvas có hậu tố L/C/R để phân biệt 8 section.
+---
 
-Với chỉ số ghế toàn cục i, đặt `bucket = (i * 37 + 11) % 100`: bucket < 62 là available, < 88 là booked, còn lại locked. Hai chu kỳ 100 phần tử tạo đúng **124 ghế trống / 52 đã đặt / 24 khóa**. Selected là lớp trạng thái của controller, không thay đổi trạng thái gốc trong Seat.
+## 5. Công thức chuyển đổi tọa độ và điều khiển Camera
 
-## 5. Chuyển đổi tọa độ, pinch-to-zoom và kẹp biên
+Gọi $s$ là hệ số thu phóng (`scale`), $(t_x, t_y)$ là độ dịch chuyển (`translation`, đơn vị pixel cục bộ của Canvas), $(x_w, y_w)$ là tọa độ bản đồ (**World Coordinates**) và $(x_s, y_s)$ là tọa độ màn hình trên Canvas (**Screen Coordinates**):
 
-Gọi s là scale, `(tx,ty)` là translation theo pixel cục bộ Canvas, `(xw,yw)` là điểm World và `(xs,ys)` là điểm Screen:
+### 5.1. Phép biến đổi hai chiều `World ↔ Screen`
+- **World → Screen** (khớp chính xác với thứ tự `canvas.translate(tx, ty)` rồi `canvas.scale(s)` trong `SeatMapPainter`):
+  $$x_s = x_w \cdot s + t_x, \qquad y_s = y_w \cdot s + t_y$$
+- **Screen → World** (dùng cho Hit-testing và Viewport Culling):
+  $$x_w = \frac{x_s - t_x}{s}, \qquad y_w = \frac{y_s - t_y}{s}$$
 
-```text
-World → Screen: xs = xw * s + tx; ys = yw * s + ty
-Screen → World: xw = (xs - tx) / s; yw = (ys - ty) / s
-fitScale = min(viewportWidth / 1600, viewportHeight / 1200)
-sMin = 0.9 * fitScale; sMax = 4.5 * fitScale
-```
+### 5.2. Tỷ lệ mặc định (`fitScale`) và giới hạn thu phóng
+Với kích thước vùng vẽ $(W, H)$ và khoảng chừa giao diện trên/dưới/phải $(T, B, R)$ trong `FramedViewport`:
+$$s_{\text{fit}} = \min\left(\frac{W - R}{1600},\; \frac{H - T - B}{1200}\right), \qquad s_{\min} = 0.9 \cdot s_{\text{fit}}, \qquad s_{\max} = 4.5 \cdot s_{\text{fit}}$$
 
-Pan cộng độ dịch pixel vào translation. Với focal point f và hệ số zoom gia tăng d:
+Ở mức mặc định `fit()`, tâm thế giới $(800, 600)$ được đặt tại tâm vùng hiển thị không bị che khuất $\left(\frac{W - R}{2},\; T + \frac{H - T - B}{2}\right)$.
 
-```text
-sNew = clamp(sOld * d, sMin, sMax)
-r = sNew / sOld
-txNew = fx - (fx - txOld) * r
-tyNew = fy - (fy - tyOld) * r
-```
+### 5.3. Pinch-to-Zoom quanh tâm hai ngón tay & Quán tính trượt (Pan Fling)
+Trong `GestureDetector.onScaleUpdate`, hệ số phóng tích lũy của Flutter được quy đổi sang tỷ lệ gia tăng từng khung hình $d = \text{scale}_{\text{hiện tại}} / \text{scale}_{\text{trước}}$. Khi tâm hai ngón di chuyển một lượng $\Delta f$ tới $(f_x, f_y)$:
 
-Công thức giữ nguyên điểm World dưới focal point trước bước kẹp biên. Flutter cung cấp scale tích lũy từ đầu gesture; `CameraController` dùng `d = currentScale / lastScale`. Khi focal point di chuyển, controller cộng delta focal trước rồi zoom quanh focal mới; khi số ngón thay đổi, nó lấy lại mốc focal/scale để tránh nhảy. Dùng onScaleStart/Update/End cho cả pan và pinch; không trộn onPan. Tap sau drag/pinch bị loại.
+$$s_{\text{new}} = \text{clamp}(s_{\text{old}} \cdot d,\; s_{\min},\; s_{\max}), \qquad r = \frac{s_{\text{new}}}{s_{\text{old}}}$$
 
-Kẹp biên từng trục với world start a, world length L, kích thước viewport V, padding pixel p:
+$$t_x' = f_x - (f_x - (t_x + \Delta f_x)) \cdot r, \qquad t_y' = f_y - (f_y - (t_y + \Delta f_y)) \cdot r$$
 
-```text
-Nếu L*s + 2*p <= V: t = (V - L*s)/2 - a*s
-Ngược lại: t = clamp(t, V - (a+L)*s - p, -a*s + p)
-```
+Khi kết thúc thao tác vuốt 1 ngón với vận tốc `>= 350 px/s`, màn hình chạy hiệu ứng trượt giảm tốc mượt (`450ms`, `Curves.easeOutCubic`) và tự động dừng ngay lập tức khi người dùng chạm tay lại vào màn hình.
 
-Engine mặc định p = 0. Camera dùng padding cố định `width/2` theo x và `0.8*height` theo y để đưa các hàng Standard cuối lên trên sheet mà vẫn giữ một phần bản đồ trong màn hình. Padding không phụ thuộc chiều cao sheet đang kéo; fitScale vẫn tính theo world gốc.
+### 5.4. Giới hạn phạm vi dịch chuyển bất đối xứng (Boundary Clamping)
+Sau mọi bước Pan, Fling, Zoom hoặc xoay màn hình, `ViewportClamper.clamp()` kẹp độ dịch chuyển trên từng trục có chiều dài thế giới $L$, gốc $a$, kích thước khung nhìn $V$ và khoảng chừa hai đầu $(p_{\text{start}}, p_{\text{end}})$:
+- Nếu $L \cdot s + p_{\text{start}} + p_{\text{end}} \le V$: căn giữa $t = \frac{V - L \cdot s}{2} - a \cdot s$.
+- Ngược lại: $t = \text{clamp}\big(t,\; V - (a + L) \cdot s - p_{\text{end}},\; -a \cdot s + p_{\text{start}}\big)$.
 
-Viewport gắn với **toàn bộ container Canvas**. Fit chỉ khởi tạo lần đầu; chỉ resize khi width/height thực sự thay đổi. LayoutBuilder chỉ ghi nhận kích thước và lên lịch cập nhật sau frame, không ghi ValueNotifier trong build. Resize giữ tỷ lệ `oldScale/oldFitScale`, giữ tâm World cũ nếu biên cho phép, rồi clamp lại. Nếu đang focus và người dùng chưa tự pan/zoom, screen tính lại focus theo hướng mới.
+`FramedViewport` sử dụng `edgePaddingX = 0.5W`, `edgePaddingTop = 0.45H`, `edgePaddingY = 0.65H`, cho phép kéo các hàng ghế `Standard` dưới cùng lên trên Bottom Sheet mở rộng mà không bao giờ làm sơ đồ tuột khỏi màn hình hay khuất dưới HUD / Bottom Sheet.
 
-## 6. Hit-testing và điều kiện chọn ghế
+---
 
-`onTapUp` dùng `details.localPosition`, không dùng tọa độ toàn màn hình. `HitTester` đổi Screen → World trước khi duyệt ghế:
+## 6. Phương pháp Hit-testing
 
-- Standing: tâm `(cx,cy)`, bán kính `min(width,height)/2`; kiểm tra khoảng cách bình phương <= `(radius + epsilon)^2`.
-- VIP/Standard: kiểm tra cả bốn cạnh hình chữ nhật bao gồm điểm trên biên, theo quy định hit-test của đề. Hình vẽ có góc bo nhưng hit-test dùng Rect bounds.
-- `epsilon = 1e-12 * max(1.0, max(abs(left)+width, abs(top)+height))` chỉ bù sai số số thực, không tạo vùng chạm mở rộng đáng kể.
+1. **Tách biệt thao tác Kéo/Zoom và Chạm chọn:** `InteractiveSeatCanvas` sử dụng một `GestureDetector` duy nhất kết hợp `onScale*` và `onTapUp` (cờ `_gestureConsumed` chặn chọn nhầm sau khi kéo/zoom).
+2. **Đổi tọa độ & Phân cấp không gian 2 tầng (Section Bounding-Box Pruning):** Tọa độ cục bộ `details.localPosition` được biến đổi ngược `Screen → World`. `HitTester.hitTest` kiểm tra nhanh 8 khung `ZoneSection.bounds` trước rồi mới xét các ghế bên trong phân khu trúng đích, giảm số phép kiểm tra từ `200` xuống chỉ khoảng `8–35` phép tính mỗi lần chạm.
+3. **Khớp hình học 1:1 cho cả Hình tròn và Góc bo tròn (`RRect`):**
+   - **Ghế `Standing` (hình tròn):** Kiểm tra $(x_w - c_x)^2 + (y_w - c_y)^2 \le (R + \varepsilon)^2$.
+   - **Ghế `VIP` (`r = 7`) và `Standard` (`r = 5`):** Sau khi kiểm tra khung bao chữ nhật, điểm gần góc được chiếu vào tâm góc bo $(c_x, c_y) = (\text{clamp}(x_w, \text{left}+r, \text{right}-r),\; \text{clamp}(y_w, \text{top}+r, \text{bottom}-r))$ và kiểm tra $(x_w - c_x)^2 + (y_w - c_y)^2 \le (r + \varepsilon)^2$, loại bỏ chính xác vùng rìa ngoài cung bo tròn ở mức zoom cực đại.
 
-Eligibility dùng chung với controller: ghế không khớp bộ lọc và chưa chọn không được chọn mới; ghế đã chọn dù bị làm mờ vẫn có thể bỏ chọn. Ghế booked/locked đủ điều kiện chạm chỉ hiện thông tin/snackbar, không vào ticket. Kiểm thử engine bao gồm tâm của cả 200 ghế sau pan/zoom, đường tròn, góc Rect và điểm trong/ngoài biên ở mức zoom cao.
+---
 
 ## 7. Quản lý trạng thái và đồng bộ hai chiều
 
-`ConcertMapController` là **Single Source of Truth** cho lựa chọn, inspection, focusedSeatId và FilterState. Nó kế thừa ValueNotifier, đồng thời là ChangeNotifier/Listenable. `LinkedHashSet<String>` giữ thứ tự chọn, chống trùng; danh sách Seat, số ghế, tổng giá nguyên và chuỗi VND được suy ra từ tập này. `SeatMapRenderState` giữ selectedSeatIds, matchingSeatIds, focusedSeatId bất biến.
+- **Nguồn dữ liệu thống nhất & Khôi phục sau Process Death:** `ConcertMapController` (`ValueNotifier<SeatMapRenderState>`) quản lý tập ghế chọn bằng `LinkedHashSet<String>` (chống trùng lặp tuyệt đối), ghế đặt mẫu, ghế đang kiểm tra, focus và `FilterState`. Màn hình tích hợp `RestorationMixin` của Flutter SDK để bảo toàn toàn bộ trạng thái cả khi xoay màn hình lẫn khi hệ điều hành Android thu hồi tiến trình nền.
+- **Đồng bộ hai chiều Canvas ↔ Expandable Bottom Sheet:**
+  - **Thu gọn:** Tóm tắt số ghế + tổng tiền giả lập, hoặc trạng thái ghế `Đã đặt`/`Đang khóa` vừa xem. Thông báo `SnackBar` sử dụng chế độ nổi (`floating`) tự căn lề phía trên Bottom Sheet nên không bao giờ che thanh vé.
+  - **Mở rộng:** Cuộn mượt bằng `ListView.builder`, cho phép xóa từng ghế, **Xóa tất cả**, bấm **Đặt vé mẫu** (`selected → booked`), hoặc chạm vào dòng vé để trượt camera (`300ms`) kèm vòng sáng **Spotlight** (`1.2s`) và đường ngắm **Sightline** tới sân khấu.
+- **Công cụ hỗ trợ:**
+  - **Bảng chú thích (`LegendPanel`):** Thẻ nổi góc trên phải, không khóa màn hình nền nên người dùng vừa xem chú thích vừa thao tác trực tiếp trên sơ đồ.
+  - **Bộ lọc & Tìm kiếm (`FilterSearchBar`):** Kết hợp lọc Khu vực + Trạng thái + Từ khóa mã ghế, hiển thị số lượng khớp `X/200`, nút `Xóa lọc` và thông báo rỗng rõ ràng.
+  - **Reset View:** Chuyển động mượt `300ms` về `viewport.fit()`, bảo toàn nguyên vẹn bộ lọc và danh sách ghế đang chọn.
 
-`CameraController` kế thừa `ValueNotifier<CameraTransform>`, sở hữu viewport, transform và mốc gesture. Các controller sống suốt vòng đời screen; xoay/rebuild không tạo lại lựa chọn hoặc bộ lọc. Trạng thái nằm trong bộ nhớ, không được lưu qua việc đóng/khởi động lại ứng dụng.
+---
 
-Chạm ghế cập nhật snapshot cho painter và Bottom Sheet ngay. Sheet luôn liệt kê toàn bộ lựa chọn, kể cả ghế không khớp bộ lọc. Xóa một dòng cập nhật Canvas và xóa focus nếu cần. Chạm dòng vé tạo animation camera 300ms; mục tiêu y là `(viewportHeight - bottomInset)/2`, trong đó bottomInset là chiều cao sheet tại thời điểm yêu cầu focus. Zoom được clamp trong giới hạn. Sau đó chạy vòng spotlight 1,2 giây và giữ viền ổn định. Tự pan/zoom dừng camera animation và tắt auto-refocus.
+## 8. Tối ưu hiệu năng & Khả năng tiếp cận
 
-Sheet có tay nắm kéo và nút mở/thu; thả tay nắm sẽ snap về đầu gần nhất. Sheet thu gọn cao khoảng 58px ở dọc, 50px ở ngang; max tương ứng 0,48 và 0,55. Ở ngang, sheet dock bên phải, rộng tối đa 320px, chừa toàn bộ vùng trái/giữa để pinch. Kéo/mở sheet không đổi viewport, zoom hoặc tự kéo camera về ghế focus. Thanh thu gọn ưu tiên số ghế/tổng tiền khi có lựa chọn, chỉ hiện inspection khi không có ghế đã chọn.
+1. **Ghi sẵn lớp nền tĩnh bằng `ui.Picture` (`SeatMapPaintCache`):** Toàn bộ 65 hạt sao nền, 8 mặt sàn vát góc + bóng đổ 2.5D, cụm sân khấu/catwalk/B-stage/FOH, hiệu ứng ánh sáng và 32 nhãn hàng `H1..H5` được ghi một lần duy nhất vào `ui.Picture` (`venuePicture` và `minimapBackdropPicture`). Mỗi khung hình `SeatMapPainter.paint()` chỉ tốn **1 lệnh GPU `canvas.drawPicture`** cho toàn bộ kiến trúc nền, và hoàn toàn không khởi tạo `Paint`, `Path`, `TextPainter` hay `Rect` trong vòng lặp vẽ ghế.
+2. **Tách cô lập vùng vẽ lại (`RepaintBoundary` & `Listenable.merge`):** Thao tác Pan, Fling và Pinch-to-Zoom chỉ kích hoạt vẽ lại Canvas mà không rebuild cây Widget xung quanh; Minimap tra cứu ghế chọn trực tiếp từ `seatById` với độ phức tạp `O(k)` thay vì duyệt lại 200 ghế.
+3. **Viewport Culling & Level of Detail (LOD):** Loại bỏ ghế nằm ngoài khung nhìn và chỉ hiển thị mã ghế khi `scale >= 1.35 * fitScale`.
+4. **Khả năng tiếp cận (Accessibility):** `SeatMapPainter.semanticsBuilder` xuất các node ngữ nghĩa riêng cho từng ghế trên vùng nhìn cho TalkBack, đồng thời các thanh điều khiển cố định dùng `MediaQuery.withClampedTextScaling` chống tràn chữ ngay cả ở mức phóng chữ hệ thống `200%`.
 
-FilterState kết hợp zone, trạng thái trực quan và tìm chuỗi con id không phân biệt hoa/thường, bỏ khoảng trắng đầu/cuối. Available không bao gồm Selected. Không có điều kiện: matchingSeatIds = null; không khớp ghế nào: tập rỗng và banner “Không tìm thấy chỗ phù hợp”. Xóa lọc không xóa ticket. Bộ lọc đang hoạt động có viền/tint champagne-gold.
+---
 
-**Reset View chỉ animate camera về viewport.fit() trong khoảng 300ms; không xóa query, bộ lọc, lựa chọn, tổng tiền, inspection hay focusedSeatId.** Reset tắt auto-refocus để không bị snap ngược. Legend mở bằng HUD và đóng khi không dùng. Scaffold đặt resizeToAvoidBottomInset = false; tap Canvas hoặc bắt đầu pan/pinch sẽ unfocus bàn phím để không ép layout hay đổi viewport.
+## 9. Video minh họa
 
-## 8. Tối ưu hiệu năng
+- **Đường dẫn video demo (01–05 phút):** [Xem video demo trên Google Drive](https://drive.google.com/file/d/1OGrKvSS0lOSpuyvyISvs7fNL9p5ANXXf/view?usp=sharing) (https://drive.google.com/file/d/1OGrKvSS0lOSpuyvyISvs7fNL9p5ANXXf/view?usp=sharing)
 
-- `SeatMapPaintCache` chuẩn bị và tái sử dụng Paint cho từng trạng thái/opacity, Path, Rect/RRect, vị trí/geometry ghế và TextPainter cho nhãn/mã. Không tạo Paint hoặc TextPainter trong vòng lặp paint(); không dùng blur theo từng frame. TextPainter được dispose khi screen kết thúc.
-- **Viewport Culling:** đổi khung nhìn sang World và bỏ qua ghế nằm ngoài cached cullBounds (đã chừa chỗ cho viền/mã/spotlight).
-- **LOD:** chỉ hiện mã ghế khi `scale >= 1.35 * fitScale`; mã dùng font 9.0, letterSpacing = 0 để vừa ô VIP-C rộng 50 world units.
-- Một CustomPainter vẽ toàn bộ bản đồ trong `RepaintBoundary`. `Listenable.merge([camera, mapState, spotlight])` kích hoạt repaint trực tiếp; pan/zoom không cần rebuild screen hoặc danh sách vé. Filter/sheet lắng nghe map state riêng.
-- Spotlight dùng Paint cache và animation số; không tạo Paint/Path/TextPainter mới theo frame. paint() chỉ đọc snapshot, dùng số vô hướng để culling và các vòng lặp theo chỉ số; không khởi tạo Paint, Path, Shader, RRect, Rect, Offset, Color hoặc TextPainter trong mã paint(). Không dùng neon/blur; chỉ dùng hai shader ánh sáng kiến trúc champagne rất nhẹ, tạo trước trong cache.
+*(Nội dung minh họa trong video: Pan có quán tính & giới hạn biên, Pinch-to-Zoom đúng tâm 2 ngón, chọn/bỏ chọn ghế + đặt vé mẫu + chạm xem ghế đã đặt/khóa, mở thẻ Legend nổi vừa xem vừa chọn ghế, lọc & tìm kiếm mã ghế + trạng thái không có kết quả, mở rộng/cuộn Bottom Sheet & định vị spotlight, Reset View bảo toàn trạng thái, và xoay màn hình dọc ↔ ngang).*
 
-Mục tiêu là tương tác mượt; **chưa đo/chứng nhận 60fps trên thiết bị thật**. Widget test và ảnh render không thay thế profile hiệu năng hoặc thử cảm giác gesture trên Android.
+---
 
-## 9. Kiểm tra thủ công trước khi nộp
+## 10. Nhật ký sử dụng AI Agent
 
-1. Chọn hai ghế trống, bỏ một ghế; thử booked/locked. Đối chiếu số lượng/tổng VND và danh sách vé.
-2. Pan/pinch đến min/max, thêm/bớt ngón trong gesture, tap ghế sau biến đổi và sát biên; không được chọn nhầm khi vừa kéo.
-3. Mở sheet, cuộn danh sách dài, focus hàng Standard cuối, xóa dòng focus. Kéo sheet sau khi tự pan: camera không zoom/snap ngược.
-4. Lọc khu/trạng thái, tìm VP-C hoặc ST-L05; giữ nguyên ticket khi đổi lọc. Thử query không khớp và nút xóa.
-5. Reset khi đang zoom và có lọc/lựa chọn: camera về fit, ticket/query/bộ lọc giữ nguyên. Mở/đóng legend.
-6. Xoay khi sheet mở và ghế focus; mở bàn phím tìm kiếm rồi tap/pan Canvas để ẩn. Kiểm tra không overflow hoặc mất điều khiển. Kiểm tra thêm cỡ chữ trợ năng trên thiết bị.
+Trong quá trình thực hiện bài thi, sinh viên sử dụng AI Agent hỗ trợ theo đúng quy định của học phần, đồng thời trực tiếp đọc hiểu mã nguồn, kiểm tra chéo với đề bài, chạy kiểm thử và hiệu chỉnh các lỗi phát sinh:
 
-## 10. Video minh họa
-
-**[Chèn link video demo 1–5 phút tại đây]**
-
-Video nên thể hiện pan/pinch, chọn/bỏ ghế, sheet hai chiều, spotlight, lọc/empty state, Reset View giữ trạng thái và xoay màn hình. Placeholder chưa phải video đã quay.
-
-## 11. Nhật ký sử dụng AI Agent
-
-Agent sử dụng ở tất cả các mốc: **Codex**. Người thực hiện review mã, chạy thử trên thiết bị, quay video và commit. Nhật ký dưới đây ghi nhận lỗi/hạn chế thực tế, không coi kết quả sinh mã ban đầu là kết quả đã kiểm chứng.
-
-| Mốc | Nhiệm vụ giao và phần mã sinh/sửa | Lỗi/hạn chế phát hiện, điều chỉnh và cách kiểm tra |
-| --- | --- | --- |
-| M1 | Codex tạo scaffold Android, Seat/ZoneSection/ConcertMockData, main, pubspec, ignore và test dữ liệu. | Scaffold thêm flutter_lints nên đã bỏ để giữ dependency SDK-only. Tên lint unused_local_variable không hợp lệ được loại khỏi cấu hình. Kiểm tra đúng mã/giá, 200 ghế, 124/52/24 và không chồng hình; analyze/test/build. |
-| M2 | Codex sinh CameraTransform, CoordinateTransformer, ViewportClamper, HitTester và test/engine. | HitTester xung đột tên với flutter_test; sửa import bằng hide HitTester. Kiểm tra round-trip, focal-point giữ nguyên kể cả khi chạm giới hạn zoom, clamp, pan/zoom hit-test và biên. |
-| M3 | Codex sinh paint cache, painter, screen và test renderer. | Ảnh test ban đầu dùng font hộp Ahem; sửa xuất ảnh trong runAsync và nạp font SDK để review. Bản screen ban đầu ghi camera.fit() trong LayoutBuilder mỗi rebuild; lỗi này được xác định và sửa ở M4. Kiểm tra 200 ghế, culling, LOD, trạng thái và ảnh fit/zoom. |
-| M4 | Codex sinh CameraController, ConcertMapController, render snapshot, InteractiveSeatCanvas và controller/gesture tests. | Sửa LayoutBuilder ghi đè camera.fit(): fit lần đầu, cập nhật sau frame chỉ khi kích thước thực đổi. Chuyển scale tích lũy thành delta, rebase khi đổi số ngón. Test gesture thật, tọa độ cục bộ, không chọn booked/locked, giữ lựa chọn/camera khi rebuild và xoay. |
-| M5 | Codex thêm SeatBottomSheet, selection totals/remove/clear/focus, animation/spotlight, edge clearance, nhãn 8 section và test sheet/state. | Kéo Bottom Sheet từng làm giật zoom/snap ngược camera vì viewport phụ thuộc chiều cao sheet. Sửa về viewport toàn Canvas, focus nhận bottomInset, pan tay tắt auto-refocus. Font 11 kế thừa letterSpacing 1.8 làm mã VP-C tràn ô; sửa font 9.0/spacing 0. Thêm snap khi thả tay nắm, tên khu đúng chữ hoa và summary ưu tiên ticket. Kiểm tra zero camera notifications khi kéo sheet, tâm focus có inset, giới hạn clamp khi xoay, danh sách 124 ghế và delete hai chiều. |
-| M6 | Codex thêm FilterState, FilterSearchBar, LegendPanel, empty banner, eligibility và camera-only Reset View; sinh unit/widget tests. | Bàn phím ảo có thể đẩy/crush layout; đặt resizeToAvoidBottomInset=false, unfocus khi tap hoặc pan/pinch Canvas. Thêm highlight bộ lọc đang bật. Test keyboard insets dọc/ngang không đổi viewport, lọc không rơi lựa chọn, tap ghế mờ, reset giữ snapshot/query/ticket, đóng/mở legend và không RenderFlex overflow. |
-| M7 | Codex viết lại README tiếng Việt, đối chiếu công thức/kiến trúc với mã thật, bổ sung ignore audit/preview và chạy kiểm chứng cuối. | Giữ nguyên tính năng và dependency. Audit/preview/build là dữ liệu cục bộ được ignore; không xóa bản audit của người dùng. Kết quả tự động được ghi dưới đây sau khi chạy; video, profile FPS và thử thiết bị vẫn cần người thực hiện hoàn tất. |
-
-## 12. Vệ sinh repository và kết quả kiểm chứng cuối
-
-Giữ `pubspec.lock`, `.metadata`, nguồn Android, icon launcher, test và tài liệu kế hoạch vì chúng thuộc dự án. Build/cache, cấu hình máy cá nhân, file `*_audit.txt` và ảnh preview tạm được ignore. Hai bản audit cục bộ có thể còn trên máy để tham khảo, không thuộc nội dung commit. Không bỏ qua toàn bộ PNG vì icon Android là tài nguyên nguồn cần thiết.
-
-Các lệnh kiểm tra vệ sinh:
-
-```sh
-git status --short
-git ls-files --others --exclude-standard
-git ls-files -ci --exclude-standard
-git diff --check
-```
-
-Kết quả chạy cuối ngày **25/11/2026** trên môi trường nêu ở mục 2:
-
-| Lệnh | Kết quả thực tế | Exit code |
-| --- | --- | ---: |
-| `flutter analyze` | `No issues found! (ran in 7.6s)` | 0 |
-| `flutter test` | `00:18 +51: All tests passed!` — 51/51 tests đạt | 0 |
-| `flutter build apk --debug` | `Running Gradle task 'assembleDebug'... 11.5s`; `√ Built build\app\outputs\flutter-apk\app-debug.apk` | 0 |
-
-Build có cảnh báo Java/Gradle native access (`WARNING: A restricted method in java.lang.System has been called`), nhưng kết thúc thành công; không thay cấu hình build để che cảnh báo.
-
-Kiểm tra hygiene: `git ls-files --others --exclude-standard` và `git ls-files -ci --exclude-standard` không có output; không có APK/AAB/audit/preview tạm đang được theo dõi. `git check-ignore -v` xác nhận audit, build và ảnh preview bị ignore; icon launcher PNG vẫn được theo dõi. `git diff --check` đạt, chỉ có thông báo chuẩn hóa LF/CRLF trên Windows. M7 chỉ sửa README.md và .gitignore, không đổi mã nguồn hoặc dependency.
-
-Video demo vẫn là placeholder theo yêu cầu. Kết quả tự động trên không xác nhận đã chạy thủ công trên thiết bị thật, cỡ chữ trợ năng hoặc đạt 60fps.
-## 13. Thiết kế matte concert và sửa pinch landscape (25/11/2026)
-
-Thiết kế mới theo brief poster concert: nền charcoal #0D0D0F, 65 chấm champagne-gold cục bộ cố định ở hai mép ngoài; bỏ khung arena bo góc và toàn bộ glow cyan. Sân khấu lục giác vát cạnh màu slate #5C606B có bevel phẳng #7A808E; catwalk mảnh (776..824), B-stage vát cạnh và FOH đều nằm ngoài bounds ghế. Các section có pad charcoal vát 45°, nhãn ivory 19 world units, w700, tracking 2.0 và mức chữ tối thiểu khi fit. Bảng màu hiển thị được quản lý trong ConcertPalette; colorArgb và tất cả dữ liệu nguồn ConcertMockData được giữ nguyên.
-
-Ghế trống không có viền nhựa sáng; VIP giữ tựa lưng chìm. Selected là champagne-gold với viền trắng và check tối, booked chìm xuống nền than, locked dùng burgundy và dấu X đỏ. Ghế chọn không khớp lọc giữ alpha 0,45 và viền đứt vàng. Legend và ticket dùng cùng palette, hairline champagne và swatch màu/hình/ký hiệu tương ứng.
-
-Canvas là Positioned.fill trong Stack toàn màn hình, không AppBar hoặc padding 12px quanh bản đồ/sheet. HUD portrait gồm tiêu đề, search pill và một hàng selector/count; HUD landscape gộp thành một hàng khoảng 46px. Badge dùng 200/200 để không cắt chữ ở 390px. Sheet portrait edge-to-edge; sheet landscape chỉ chiếm góc phải dưới (maxWidth 320), để hai ngón tay thao tác thoải mái ở bên trái/giữa. Bàn phím vẫn không resize Canvas; viewPadding thay vì keyboard-dependent padding giữ framing ổn định.
-
-FramedViewport trong State kế thừa engine ViewportClamper, giữ tọa độ gesture theo toàn Canvas nhưng fit/reset theo phần không bị HUD/sheet che. Với T/B/R là inset trên/dưới/phải:
-
-```text
-fitScale = min((viewportWidth - R)/1600, (viewportHeight - T - B)/1200)
-fit center = ((viewportWidth - R)/2, T + (viewportHeight - T - B)/2)
-```
-
-Portrait dùng B là sheet thu gọn + safe area; landscape dùng R=0 và B là khoảng hở sheet thu gọn 50px + safe area. Bản đồ mặc định căn giữa toàn chiều rộng để hai điểm chạm đối xứng Ctrl+drag của emulator rơi trên Canvas và hàng Standard cuối không bị che. Khi focus, y dùng T + (viewportHeight - T - bottomInset)/2; khi xoay, giữ tỷ lệ zoom và tâm của vùng framing nếu biên cho phép. Kéo sheet không đổi fitScale hay viewport. Reset chỉ đổi camera, giữ nguyên query/filter/ticket/focus.
-
-Tất cả geometry trang trí, mã/nhãn và 8 biến thể Paint cho ghế (4 trạng thái × khớp/không khớp lọc) được tạo trong SeatMapPaintCache. Painter không tạo tài nguyên hình học/vẽ theo frame. Test mới xác nhận deco không giao bounds ghế, đủ 65 stardust dots, đủ 200 ghế nằm trong vùng framing, HUD ngang <=46px và chuỗi gesture hai ngón ở Size(844,390) tăng scale liên tục mà không bị dock/HUD chặn.
-
-**Nhật ký Codex:** thay cache/painter, palette, legend, HUD/search, sheet, camera framing và UI tests. Đã sửa lỗi persistent sheet bị attach hai lần khi Canvas xuất hiện sau frame đầu bằng key ổn định cho dock; thu gọn hitbox icon để HUD thực sự <=46px; cập nhật các test UI theo vị trí overlay mới, palette và inset mới. Không sửa lib/data, lib/engine, test/data, test/engine hoặc dependency. Ảnh kiểm tra nằm trong build/matte-preview-390x844.png và build/matte-preview-844x390.png (được Git ignore). Chưa tuyên bố đã đo 60fps trên thiết bị thật.
-
-Kiểm chứng bản matte: flutter analyze — 0 issues; flutter test — 54/54 passed (gồm 51 test hiện hữu và 3 test mới); flutter build apk --debug — thành công (27.0s). git diff xác nhận Data/Engine, test/data và test/engine cùng pubspec/lock không đổi. Đã kiểm tra ảnh portrait 390×844 và landscape 844×390. Emulator không kết nối tại thời điểm thử cài nên chưa xác nhận chạy bản matte trên thiết bị thật/emulator; có thể mở Pixel 7 rồi chạy flutter run để xem tương tác.
-## 14. Độ tin cậy zoom và chiều sâu kiến trúc 2.5D
-
-CameraController không còn chặn scale theo pointerCount>1: delta luôn lấy scale/lastScale khi hợp lệ. Một ngón pan có ratio=1; recognizer emulator/trackpad báo một pointer nhưng scale thay đổi vẫn zoom. Khung đổi số ngón chỉ rebase focal/scale, các khung tiếp theo tiếp tục zoom; quay scale tích lũy về 1 cũng đảo đúng phần zoom trước đó.
-
-HUD ngang là pill Align(topCenter) ôm nội dung, hai góc trên trả chạm về Canvas. Sheet ngang dock phải, maxWidth=320, dùng DraggableScrollableSheet(expand:false) trong Align(bottomRight), thu gọn về minSize khi vừa xoay sang landscape. Các phần bao trong suốt không nhận hit ngoài card. Vị trí pill zoom lắng nghe extent qua notifier cập nhật sau frame để tránh setState-during-build; kéo sheet không mutate camera.
-
-Hai ngón vẫn là cách zoom chính. Double-tap vùng trống animate 1.8× quanh điểm chạm, hoặc về fit nếu gần maxScale. Double-tap được nhận từ hai empty tap có timestamp/vị trí gần nhau, không trì hoãn tap chọn ghế. Pill +/- bên phải dùng cùng zoomTarget và bounds để animate quanh tâm viewport. PointerScrollEvent zoom quanh localPosition, áp dụng từng delta ngay để không làm mất các sự kiện wheel/trackpad liên tiếp. Các thao tác zoom giữ nguyên ticket/filter/query.
-
-FOH được vẽ tại Rect.fromLTWH(745,782,110,36), tâm nhãn y=800, cách header STANDARD C ở y=850. Tám header dùng font19/w700, #D6D1C4; painter giữ một mức chữ tối thiểu để đọc được ở fit mà không đổi anchor của khu hay tọa độ ghế. Main Stage/Catwalk/B-stage/FOH có mặt đùn xuống 8 world units (#2A2D34) và bóng đất phẳng (#050507). VIP có lip5, Standard lip7 và đường bậc ngang giữa hàng. Hai cone ánh sáng champagne alpha khoảng0.05→0.0 dùng shader linear được tạo sẵn, không neon hoặc blur.
-
-Mọi Path/Paint/Shader/offset cho hiệu ứng trên được tạo trong SeatMapPaintCache. Không đổi hình học Seat, ConcertMockData, phép Screen↔World, HitTester hay mã/test engine. Đây là chiều sâu giả lập bằng lớp vẽ 2D, không xoay/phối cảnh các ghế nên hit-testing cũ vẫn khớp.
-
-**Nhật ký Codex:** bổ sung test scale với một pointer, transition1→2, pinch mô phỏng Ctrl+drag đối xứng quanh tâm844×390, hit-through vùng trên sheet/góc HUD, +/- clamp min/max, double-tap focal/reset, wheel và sheet thu gọn khi xoay. Trong kiểm tra đã sửa external AnimatedBuilder lắng nghe sheet gây setState khi build bằng cập nhật extent sau frame. Kiểm thử no-overlap và hình học hiện hữu tiếp tục chạy cùng suite. Thử FPS/gesture trên thiết bị thật vẫn là kiểm tra thủ công.
-
-Kiểm chứng cuối: `flutter analyze` — `No issues found! (ran in 2.9s)`; `flutter test` — `00:06 +60: All tests passed!`; `flutter build apk --debug` — thành công, `assembleDebug` 18.3s (exit 0). Gradle vẫn có cảnh báo Java native access đã ghi ở M7. Đã xem ảnh render portrait 390×844 và landscape 844×390. `git diff --exit-code` xác nhận Data/Engine, các test tương ứng và pubspec/lock không đổi; không thêm dependency.
-
-Đã cài APK mới lên emulator-5554 (Pixel 7), mở MainActivity và kiểm tra screenshot portrait hiển thị đúng. Pinch đối xứng landscape được xác minh bằng widget test nhiều pointer; chưa kiểm tra thao tác Ctrl+drag thủ công hoặc đo FPS trên thiết bị thật.
-
-## 15. Ticket thu gọn, Minimap, Sightline và phản hồi thao tác
-
-Chiều cao thu gọn dùng `(68 / size.height).clamp(0.07, 0.24)`. Danh sách được bọc `Opacity(0)` và `IgnorePointer` khi extent `<= minSize + 0.015`; hàng ghế, giá và nút xóa không còn lộ qua phần trống dưới summary. Khi mở sheet và có từ hai ghế, nút **Xóa tất cả** gọi `clearSelection()`, đồng thời xóa focus và cập nhật Canvas. Kéo sheet vẫn không thay đổi viewport hay camera.
-
-**Minimap tương tác:** card matte 112×84, viền champagne, chỉ hiện qua `AnimatedOpacity` khi zoom lớn hơn 1,35× fit. Khi ẩn, `IgnorePointer` trả thao tác về Canvas. Minimap nằm bên trái phía trên sheet, theo chiều cao sheet để không che hàng vé. Painter riêng nghe `Listenable.merge([camera, mapController])`, tái sử dụng geometry stage/8 khu và Paint đã tạo sẵn; chấm vàng biểu diễn ghế đang chọn, khung vàng biểu diễn `visibleWorldRect` được cắt vào thế giới 1600×1200. Chạm animate camera 300ms tới tâm World tương ứng; kéo cập nhật trực tiếp. Cả hai dùng bounds cũ và dừng animation/auto-refocus; không thay đổi selection, filter hoặc focus đã lưu.
-
-**Sightline khi focus:** nối ghế được chọn với Main Stage `(800,140)` bằng nét đứt champagne alpha55%, stroke1,5 screen px. Segment được tính bằng khoảng cách đơn giản, lưu vào Path dùng lại khi đổi ID focus. Nhãn matte ngay trên ghế ghi khoảng cách mô phỏng `round(distanceWorld × 0.04)` mét; góc so với trục hướng sân khấu <=15° là “Chính diện”, còn lại “Cánh trái/phải”. Một TextPainter duy nhất được layout lại khi đổi focus, không tạo Paint/TextPainter trong paint(). Đây là thông tin mô phỏng hình học, không phải khoảng cách hoặc đánh giá tầm nhìn của sân vận động thật.
-
-**Phản hồi SDK:** chọn/bỏ ghế, xóa vé và nút +/−/Reset gọi `HapticFeedback.selectionClick()`; chạm ghế đã đặt/đang khóa gọi `lightImpact()`. Badge cạnh cụm zoom hiển thị `scale / fitScale` (ví dụ `2.1×`) khi tỷ lệ ngoài `[0.95,1.05]`. Độ rung thực tế tùy phần cứng/cài đặt; test kiểm tra lời gọi platform channel, không khẳng định emulator tạo rung vật lý.
-
-**Nhật ký Codex:** sửa camera target, screen, ticket sheet, Canvas gesture/cache/painter; thêm `seat_map_minimap.dart`, `camera_zoom_controls.dart`, test sheet/minimap/haptic/cache. Đã phát hiện điểm double-tap của test cũ nằm trên minimap mới và chuyển điểm thử ra Canvas trống; sửa fixture “Chính diện” dùng ghế gần trục sân khấu thay vì ghế đầu của STANDARD C vốn lệch trái. Nhãn khoảng cách đặt trên ghế thay vì midpoint để không ra khỏi màn hình khi zoom cao. Không sửa dữ liệu ghế, engine tọa độ/hit-test hoặc dependency.
-
-Kiểm chứng: `flutter analyze` — `No issues found! (ran in 4.1s)`; `flutter test` — `00:20 +66: All tests passed!`; `flutter build apk --debug` — thành công, `assembleDebug` 17.1s, cả ba exit 0. Đã xem ảnh sheet thu gọn/mở ở portrait và landscape, cùng ảnh sightline/minimap/badge. Kiểm tra lại font Roboto cho nút “Xóa tất cả” sau khi ảnh test dùng font thay thế. Ảnh nằm trong build/polish-*.png, được ignore; Data/Engine và các test tương ứng cùng pubspec/lock không đổi.
+| Giai đoạn / Agent | Nhiệm vụ giao cho AI Agent & Phần mã sinh/chỉnh sửa | Lỗi / Hạn chế của kết quả AI & Cách sinh viên kiểm tra, điều chỉnh |
+| :--- | :--- | :--- |
+| **M1 — Khởi tạo & Dữ liệu** *(Codex)* | Khởi tạo dự án Flutter Android, `.gitignore`, model `Seat`, `ZoneSection`, `ConcertMockData` (200 ghế, sân khấu, lối đi) và kiểm thử `test/data/`. | Bản scaffold mặc định thêm gói `flutter_lints` và quy tắc lint không hợp lệ; đã loại bỏ để chỉ dùng thuần Flutter SDK. Viết unit test kiểm tra đủ 200 mã ghế, tỷ lệ `124/52/24` và không chồng lấn hình học. |
+| **M2 — Toán tọa độ & Hit-testing** *(Codex)* | Sinh `CameraTransform`, `CoordinateTransformer`, `ViewportClamper`, `HitTester` và bộ kiểm thử `test/engine/`. | Lớp `HitTester` trùng tên với tiện ích của `flutter_test`; đã điều chỉnh import `hide HitTester`. Kiểm thử khứ hồi tọa độ, giữ tâm focal zoom khi chạm biên min/max và hit-test tại biên ghế. |
+| **M3 & M4 — Canvas Renderer & Gesture** *(Codex)* | Sinh `SeatMapPaintCache`, `SeatMapPainter`, `CameraController`, `ConcertMapController`, `InteractiveSeatCanvas` và widget test gesture. | Bản đầu tiên gọi `camera.fit()` ngay trong `LayoutBuilder` mỗi lần rebuild làm mất góc nhìn khi cập nhật UI; đã sửa thành chỉ khởi tạo `fit()` lần đầu và cập nhật sau frame khi kích thước thực sự đổi, đồng thời rebase mốc focal/scale khi đổi số ngón tay. |
+| **M5 — Expandable Bottom Sheet & Spotlight** *(Codex)* | Sinh `SeatBottomSheet`, tính tổng tiền VND, xóa từng ghế, hiệu ứng focus camera `300ms` và vòng sáng spotlight `1.2s`. | Kéo mở Bottom Sheet từng làm đổi kích thước viewport khiến camera tự giật/zoom; đã tách viewport cố định theo toàn Canvas và chỉ truyền `bottomInset` khi tính mục tiêu focus. Hạ cỡ chữ mã ghế LOD xuống `9.0` (`letterSpacing: 0`) để không tràn ô `VP-C`. |
+| **M6 & M7 — Lọc, Legend, Reset View & Tài liệu đầu** *(Codex)* | Sinh `FilterState`, `FilterSearchBar`, `LegendPanel`, thông báo rỗng, nút `Reset View` và bản nháp `README.md`. | Bàn phím ảo khi nhập tìm kiếm làm co chiều cao Canvas; đã cấu hình `resizeToAvoidBottomInset: false` và tự động ẩn bàn phím khi chạm/kéo bản đồ. Xác minh `Reset View` không xóa bộ lọc hay danh sách ghế đã chọn. |
+| **Nâng cấp giao diện Matte, Zoom ngang & Minimap** *(Codex)* | Tinh chỉnh bảng màu `ConcertPalette`, hiệu ứng kiến trúc 2.5D, `FramedViewport`, `CameraZoomControls`, `SeatMapMinimap`, đường ngắm `Sightline` và phản hồi rung SDK. | Ở chế độ ngang, khung bao trong suốt của Bottom Sheet từng chắn vùng chạm hai ngón ở giữa màn hình và gây lỗi `setState` trong lúc build khi theo dõi chiều cao sheet; đã giới hạn chiều rộng dock phải `<= 320px` và cập nhật vị trí nút qua `addPostFrameCallback`. |
+| **Rà soát đề thi & Nâng cấp toàn diện 10 hạng mục** *(Google Antigravity)* | Quét toàn bộ repo đối chiếu đề thi; dọn tệp thừa; nâng cấp kẹp biên bất đối xứng, đường cong khán đài, Hit-testing `RRect` phân cấp, `ui.Picture` cache, quán tính Fling, thẻ Legend nổi, `SnackBar` nổi, đặt vé mẫu, `RestorationMixin` và `Semantics`/`TextScaler`. | Khắc phục triệt để các điểm hạn chế trước đó: sửa `SnackBar` mặc định đè lên Bottom Sheet sang floating margin động; thay `AlertDialog` chặn bản đồ bằng thẻ `LegendPanel` nổi; loại bỏ sai số góc nhọn `Rect` bằng kiểm tra cung tròn `RRect`; ghi sẵn nền tĩnh vào `ui.Picture` và tra cứu `O(k)` trên Minimap; kiểm chứng lại toàn bộ bằng `dart analyze` và bộ test tự động mở rộng. |

@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../data/concert_mock_data.dart';
-import '../../data/seat.dart';
 import '../../engine/coordinate_transformer.dart';
 import '../../state/camera_controller.dart';
 import '../../state/concert_map_controller.dart';
@@ -106,10 +104,6 @@ class SeatMapMinimapPainter extends CustomPainter {
   final CameraController camera;
   final ConcertMapController mapController;
   final SeatMapPaintCache cache;
-  final _stage = Paint()..color = const Color(0xFF777B86);
-  final _standing = Paint()..color = const Color(0x997E7CE0);
-  final _vip = Paint()..color = const Color(0x99DF7A33);
-  final _standard = Paint()..color = const Color(0x993FA8A8);
   final _selected = Paint()..color = const Color(0xFFF4D078);
   final _viewportFill = Paint()..color = const Color(0x1FF4D078);
   final _viewportStroke = Paint()
@@ -126,36 +120,20 @@ class SeatMapMinimapPainter extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - 1600 * s) / 2, (size.height - 1200 * s) / 2);
     canvas.scale(s);
-    canvas.drawPath(cache.mainStage, _stage);
-    canvas.drawPath(cache.catwalk, _stage);
-    canvas.drawPath(cache.bStage, _stage);
-    canvas.drawPath(cache.foh, _stage);
-    for (var i = 0; i < cache.pads.length; i++) {
-      final ink = switch (ConcertMockData.sections[i].zone) {
-        SeatZone.standing => _standing,
-        SeatZone.vip => _vip,
-        SeatZone.standard => _standard,
-      };
-      canvas.drawPath(cache.pads[i], ink);
-    }
-    final visible = CoordinateTransformer.visibleWorldRect(
-      camera.value,
-      viewportWidth: v.viewportWidth,
-      viewportHeight: v.viewportHeight,
-    );
-    lastVisibleWorldRect = Rect.fromLTRB(
-      visible.left.clamp(0.0, 1600.0),
-      visible.top.clamp(0.0, 1200.0),
-      visible.right.clamp(0.0, 1600.0),
-      visible.bottom.clamp(0.0, 1200.0),
-    );
+    canvas.drawPicture(cache.minimapBackdropPicture);
+    final cam = camera.value;
+    final left = (-cam.tx / cam.scale).clamp(0.0, 1600.0);
+    final top = (-cam.ty / cam.scale).clamp(0.0, 1200.0);
+    final right = ((v.viewportWidth - cam.tx) / cam.scale).clamp(0.0, 1600.0);
+    final bottom = ((v.viewportHeight - cam.ty) / cam.scale).clamp(0.0, 1200.0);
+    lastVisibleWorldRect = Rect.fromLTRB(left, top, right, bottom);
     _viewportStroke.strokeWidth = 1 / s;
     canvas.drawRect(lastVisibleWorldRect, _viewportFill);
     canvas.drawRect(lastVisibleWorldRect, _viewportStroke);
     lastSelectedDotCount = 0;
-    for (var i = 0; i < cache.seats.length; i++) {
-      final g = cache.seats[i];
-      if (mapController.value.selectedSeatIds.contains(g.seat.id)) {
+    for (final id in mapController.value.selectedSeatIds) {
+      final g = cache.seatById[id];
+      if (g != null) {
         canvas.drawCircle(g.center, 1.5 / s, _selected);
         lastSelectedDotCount++;
       }

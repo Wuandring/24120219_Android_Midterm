@@ -33,18 +33,25 @@ class FilterState {
           if (status != SeatFilterStatus.all) statusLabel(status),
           if (query.trim().isNotEmpty) 'Mã ghế: ${query.trim()}',
         ].join(' • ');
-  bool matches(Seat seat, Set<String> selected) {
+  bool matches(
+    Seat seat,
+    Set<String> selected, [
+    Set<String> sessionBooked = const {},
+  ]) {
     if (zone != null && seat.zone != zone) return false;
     if (!seat.id.toLowerCase().contains(query.trim().toLowerCase()))
       return false;
     final isSelected = selected.contains(seat.id);
+    final effectiveStatus = sessionBooked.contains(seat.id)
+        ? SeatStatus.booked
+        : seat.status;
     return switch (status) {
       SeatFilterStatus.all => true,
       SeatFilterStatus.available =>
-        seat.status == SeatStatus.available && !isSelected,
+        effectiveStatus == SeatStatus.available && !isSelected,
       SeatFilterStatus.selected => isSelected,
-      SeatFilterStatus.booked => seat.status == SeatStatus.booked,
-      SeatFilterStatus.locked => seat.status == SeatStatus.locked,
+      SeatFilterStatus.booked => effectiveStatus == SeatStatus.booked,
+      SeatFilterStatus.locked => effectiveStatus == SeatStatus.locked,
     };
   }
 }

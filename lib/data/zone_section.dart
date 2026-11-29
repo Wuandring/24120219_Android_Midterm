@@ -9,7 +9,6 @@ class ZoneSection {
     required this.rows,
     required this.columns,
     required this.price,
-    required this.colorArgb,
     required this.shape,
   });
 
@@ -20,6 +19,5 @@ class ZoneSection {
   final int rows;
   final int columns;
   final int price;
-  final int colorArgb;
   final SeatShape shape;
 }

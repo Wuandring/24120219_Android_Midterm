@@ -7,6 +7,7 @@ import 'package:concert_seat_map/state/filter_state.dart';
 import 'package:concert_seat_map/engine/coordinate_transformer.dart';
 import 'package:concert_seat_map/ui/canvas/interactive_seat_canvas.dart';
 import 'package:concert_seat_map/ui/canvas/seat_map_painter.dart';
+import 'package:concert_seat_map/ui/widgets/legend_panel.dart';
 
 void main() {
   Finder key(String s) => find.byKey(ValueKey(s));
@@ -181,7 +182,7 @@ void main() {
       expect(find.textContaining('Đang chọn —'), findsOneWidget);
       await t.tap(find.text('Đóng'));
       await t.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(LegendPanel), findsNothing);
       final map = canvas(t).mapController;
       map.setSearchQuery('VP-C');
       map.setZoneFilter(SeatZone.vip);
@@ -192,7 +193,7 @@ void main() {
       expect(t.takeException(), isNull);
       await t.tap(key('show-legend'));
       await t.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(LegendPanel), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.tap(find.text('Đóng'));
       await t.pumpAndSettle();

@@ -53,3 +53,6 @@ app.*.map.json
 *_preview.png
 /m5-focus*.png
 /m5-landscape*.png
+
+/android/.gradle/
+/android/build/

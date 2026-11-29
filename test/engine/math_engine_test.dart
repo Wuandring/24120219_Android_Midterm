@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart' hide HitTester;
 import 'package:concert_seat_map/data/seat.dart';
 import 'package:concert_seat_map/data/concert_mock_data.dart';
@@ -224,12 +226,27 @@ void main() {
           );
         }
         if (shape != SeatShape.circle) {
-          for (final p in [
-            WorldPoint(b.left, b.top),
-            WorldPoint(b.right, b.bottom),
-          ]) {
-            expect(HitTester.contains(seat, p), isTrue);
-          }
+          final r = HitTester.cornerRadiusFor(shape);
+          final inset = r * (1 - math.sqrt1_2);
+          expect(HitTester.contains(seat, WorldPoint(b.left, b.top)), isFalse);
+          expect(
+            HitTester.contains(seat, WorldPoint(b.right, b.bottom)),
+            isFalse,
+          );
+          expect(
+            HitTester.contains(
+              seat,
+              WorldPoint(b.left + inset, b.top + inset),
+            ),
+            isTrue,
+          );
+          expect(
+            HitTester.contains(
+              seat,
+              WorldPoint(b.right - inset, b.bottom - inset),
+            ),
+            isTrue,
+          );
         }
         for (final p in [
           WorldPoint(b.left - 0.001, b.centerY),

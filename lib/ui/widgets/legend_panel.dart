@@ -5,63 +5,99 @@ import 'package:flutter/material.dart';
 import '../concert_palette.dart';
 
 class LegendPanel extends StatelessWidget {
-  const LegendPanel({super.key});
+  const LegendPanel({super.key, this.onClose});
+  final VoidCallback? onClose;
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    backgroundColor: ConcertPalette.surface,
+  Widget build(BuildContext context) => Material(
+    key: const ValueKey('legend-panel-card'),
+    color: const Color(0xF5141417),
+    elevation: 6,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(22),
-      side: const BorderSide(color: ConcertPalette.gold, width: 0.7),
+      borderRadius: BorderRadius.circular(18),
+      side: const BorderSide(color: ConcertPalette.gold, width: 0.8),
     ),
-    title: const Text(
-      'Bảng chú thích',
-      style: TextStyle(color: Color(0xFFE5C67E)),
-    ),
-    content: const SingleChildScrollView(
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _LegendLine(swatch: _Swatch(zone: 0), text: 'Standing — hình tròn'),
-          _LegendLine(
-            swatch: _Swatch(zone: 1),
-            text: 'VIP — chữ nhật bo góc, có tựa lưng',
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Bảng chú thích',
+                  style: TextStyle(
+                    color: Color(0xFFE5C67E),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed:
+                    onClose ?? () => Navigator.maybeOf(context)?.maybePop(),
+                child: const Text('Đóng'),
+              ),
+            ],
           ),
-          _LegendLine(
-            swatch: _Swatch(zone: 2),
-            text: 'Standard — vuông bo góc',
-          ),
-          Divider(color: Color(0xFF3A3326)),
-          _LegendLine(
-            swatch: _Swatch(zone: 0),
-            text: 'Trống — màu khu lì, không viền sáng',
-          ),
-          _LegendLine(
-            swatch: _Swatch(state: 1),
-            text: 'Đang chọn — vàng champagne, viền trắng, dấu ✓ tối',
-          ),
-          _LegendLine(
-            swatch: _Swatch(state: 2),
-            text: 'Đã đặt — nền than chì, dấu gạch chéo',
-          ),
-          _LegendLine(
-            swatch: _Swatch(state: 3),
-            text: 'Đang khóa — đỏ sẫm, dấu X',
-          ),
-          Divider(color: Color(0xFF3A3326)),
-          Text(
-            'Ghế không khớp bộ lọc được làm mờ (15%) và không thể chọn mới. Ghế đã chọn vẫn được giữ (45%), có viền đứt champagne-gold và có thể bỏ chọn.',
-            style: TextStyle(color: ConcertPalette.muted),
+          const Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _LegendLine(
+                    swatch: _Swatch(zone: 0),
+                    text: 'Standing — hình tròn',
+                  ),
+                  _LegendLine(
+                    swatch: _Swatch(zone: 1),
+                    text: 'VIP — chữ nhật bo góc, có tựa lưng',
+                  ),
+                  _LegendLine(
+                    swatch: _Swatch(zone: 2),
+                    text: 'Standard — vuông bo góc',
+                  ),
+                  Divider(color: Color(0xFF3A3326)),
+                  _LegendLine(
+                    swatch: _Swatch(zone: 0),
+                    text: 'Trống — màu khu lì, không viền sáng',
+                  ),
+                  _LegendLine(
+                    swatch: _Swatch(state: 1),
+                    text: 'Đang chọn — vàng champagne, viền trắng, dấu ✓ tối',
+                  ),
+                  _LegendLine(
+                    swatch: _Swatch(state: 2),
+                    text: 'Đã đặt — nền than chì, dấu gạch chéo',
+                  ),
+                  _LegendLine(
+                    swatch: _Swatch(state: 3),
+                    text: 'Đang khóa — đỏ sẫm, dấu X',
+                  ),
+                  Divider(color: Color(0xFF3A3326)),
+                  Text(
+                    'Ghế không khớp bộ lọc được làm mờ (15%) và không thể chọn mới. Ghế đã chọn vẫn được giữ (45%), có viền đứt champagne-gold và có thể bỏ chọn.',
+                    style: TextStyle(
+                      color: ConcertPalette.muted,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Đóng'),
-      ),
-    ],
   );
 }
 

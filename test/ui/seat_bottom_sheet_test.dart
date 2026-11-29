@@ -150,6 +150,7 @@ void main() {
       await t.tap(key('toggle-ticket-sheet'));
       await t.pumpAndSettle();
       expect(find.text('${seat.id} • Standing'), findsOneWidget);
+      expect(key('inspected-seat-banner'), findsOneWidget);
       final geometry = canvas(t).cache.seats
           .firstWhere((g) => g.seat.id == 'VP-C10');
       expect(geometry.code.text!.style!.fontSize, 9.0);
